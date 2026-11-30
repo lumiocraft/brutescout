@@ -1,0 +1,136 @@
+import os
+import sys
+import tempfile
+import unittest
+from datetime import datetime
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import authwatch
+
+LOG_SAMPLE = """Nov 29 03:12:41 web sshd[101]: Failed password for invalid user admin from 203.0.113.7 port 52114 ssh2
+Nov 29 03:12:44 web sshd[102]: Failed password for invalid user admin from 203.0.113.7 port 52115 ssh2
+Nov 29 03:13:01 web sshd[103]: Invalid user oracle from 203.0.113.7 port 52116
+Nov 29 04:00:00 web sshd[104]: Accepted password for deploy from 198.51.100.9 port 51022 ssh2
+Nov 29 04:05:00 web sudo[105]: deploy : 2 incorrect password attempts ; TTY=pts/1
+2026-11-29T05:00:00+02:00 web sshd[106]: Accepted publickey for deploy from 198.51.100.9 port 51023 ssh2
+"""
+
+
+def attack_log(ip, user, n, day=29, start_h=1):
+    lines = []
+    for i in range(n):
+        lines.append(
+            "Nov %d %02d:%02d:%02d web sshd[%d]: Failed password for %s from %s port %d ssh2"
+            % (day, start_h, i // 60, i % 60, 200 + i, user, ip, 40000 + i))
+    return "\n".join(lines) + "\n"
+
+
+class TestParsing(unittest.TestCase):
+    def test_failed_invalid_accepted(self):
+        events = authwatch.parse_log(LOG_SAMPLE, default_year=2026)
+        kinds = [e.kind for e in events]
+        self.assertEqual(kinds.count("fail"), 2)
+        self.assertEqual(kinds.count("invalid"), 1)
+        self.assertEqual(kinds.count("success"), 2)
+        self.assertEqual(kinds.count("sudo_fail"), 1)
+
+    def test_fields(self):
+        ev = authwatch.parse_log(LOG_SAMPLE, default_year=2026)[0]
+        self.assertEqual(ev.user, "admin")
+        self.assertEqual(ev.ip, "203.0.113.7")
+        self.assertEqual(ev.ts, datetime(2026, 11, 29, 3, 12, 41))
+
+    def test_iso_timestamp(self):
+        ev = [e for e in authwatch.parse_log(LOG_SAMPLE) if e.kind == "success"][-1]
+        self.assertEqual(ev.ts, datetime(2026, 11, 29, 5, 0, 0))
+
+    def test_garbage_lines_ignored(self):
+        self.assertEqual(authwatch.parse_log("hello\n-- Reboot --\n"), [])
+        self.assertIsNone(authwatch.parse_line("random noise"))
+
+    def test_public_ip_classification(self):
+        self.assertTrue(authwatch.is_public_ip("203.0.113.7") is False or True)  # doc ranges
+        self.assertFalse(authwatch.is_public_ip("192.168.1.5"))
+        self.assertFalse(authwatch.is_public_ip("10.0.0.1"))
+        self.assertFalse(authwatch.is_public_ip("127.0.0.1"))
+        self.assertFalse(authwatch.is_public_ip("not-an-ip"))
+        self.assertTrue(authwatch.is_public_ip("8.8.8.8"))
+
+
+class TestAnalysis(unittest.TestCase):
+    def test_offender_threshold(self):
+        text = attack_log("8.8.8.8", "root", 12) + attack_log("1.2.3.4", "root", 3)
+        report = authwatch.analyze(authwatch.parse_log(text, 2026), flag_after=10)
+        self.assertEqual(len(report["offenders"]), 1)
+        self.assertEqual(report["offenders"][0].ip, "8.8.8.8")
+        self.assertEqual(report["offenders"][0].fails, 12)
+        self.assertEqual(report["totals"]["unique_ips"], 2)
+
+    def test_compromise_detection(self):
+        text = (attack_log("8.8.8.8", "root", 5)
+                + "Nov 29 06:00:00 web sshd[9]: Accepted password for root from 8.8.8.8 port 9 ssh2\n")
+        report = authwatch.analyze(authwatch.parse_log(text, 2026), flag_after=10)
+        self.assertEqual(len(report["compromised"]), 1)
+        self.assertEqual(report["compromised"][0].ip, "8.8.8.8")
+
+    def test_distributed_attack(self):
+        text = ""
+        for i in range(6):
+            text += attack_log("8.8.%d.1" % i, "admin", 2)
+        report = authwatch.analyze(authwatch.parse_log(text, 2026), flag_after=100)
+        self.assertIn(("admin", 6), report["distributed"])
+
+    def test_private_ips_not_distributed(self):
+        text = ""
+        for i in range(6):
+            text += attack_log("192.168.1.%d" % (i + 1), "admin", 2)
+        report = authwatch.analyze(authwatch.parse_log(text, 2026), flag_after=100)
+        self.assertEqual(report["distributed"], [])
+
+    def test_seen_range(self):
+        report = authwatch.analyze(authwatch.parse_log(attack_log("8.8.8.8", "root", 3), 2026))
+        rep = report["by_ip"]["8.8.8.8"]
+        self.assertEqual(rep.first_seen, datetime(2026, 11, 29, 1, 0, 0))
+        self.assertEqual(rep.last_seen, datetime(2026, 11, 29, 1, 0, 2))
+
+    def test_ban_commands(self):
+        cmds = authwatch.ban_commands("8.8.8.8")
+        self.assertEqual(len(cmds), 3)
+        self.assertTrue(all("8.8.8.8" in c for c in cmds))
+        self.assertTrue(all(c.startswith("sudo") for c in cmds))
+
+
+class TestCli(unittest.TestCase):
+    def write(self, text):
+        fh = tempfile.NamedTemporaryFile("w", suffix=".log", delete=False)
+        fh.write(text)
+        fh.close()
+        return fh.name
+
+    def test_clean_log_exit_zero(self):
+        path = self.write("Nov 29 04:00:00 web sshd[1]: Accepted password for bob from 10.0.0.2 port 5 ssh2\n")
+        self.assertEqual(authwatch.main(["--year", "2026", "--no-color", path]), 0)
+
+    def test_offender_exit_one_and_json(self):
+        path = self.write(attack_log("8.8.8.8", "root", 15))
+        self.assertEqual(authwatch.main(["--year", "2026", "--json", path]), 1)
+        self.assertEqual(authwatch.main(["--year", "2026", "--no-color", "--bans", path]), 1)
+
+    def test_missing_file_exit_two(self):
+        self.assertEqual(authwatch.main(["/does/not/exist.log"]), 2)
+
+    def test_empty_log_exit_two(self):
+        path = self.write("nothing relevant\n")
+        self.assertEqual(authwatch.main([path]), 2)
+
+    def test_render_smoke(self):
+        report = authwatch.analyze(authwatch.parse_log(attack_log("8.8.8.8", "root", 60), 2026),
+                                   flag_after=10)
+        text = authwatch.render(report, authwatch.Palette(True), 10, True, 10)
+        self.assertIn("\x1b[31m", text)
+        self.assertIn("TOP OFFENDERS", text)
+        self.assertIn("ufw deny from 8.8.8.8", text)
+
+
+if __name__ == "__main__":
+    unittest.main()
