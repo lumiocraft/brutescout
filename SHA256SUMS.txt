@@ -1,1 +1,1 @@
-65481838905f472315addec48f351ed78690c2a2d29890ebacd64fa88f33342b  lumio-authwatch.pyz
+ff2c47364d8559d3f0fc2bc5b583bd10187dce5e01f7e8817c31f5362acff1c1  lumio-authwatch.pyz
