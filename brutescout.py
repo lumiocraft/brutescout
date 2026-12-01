@@ -16,7 +16,7 @@ import sys
 from collections import defaultdict
 from datetime import datetime
 
-VERSION = "1.0.1"
+VERSION = "1.1.0"
 
 MONTHS = {m: i + 1 for i, m in enumerate(
     ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
