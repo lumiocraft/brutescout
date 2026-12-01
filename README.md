@@ -1,4 +1,4 @@
-# lumio-brutescout
+# brutescout
 
 **Find brute-force attacks hiding in your auth logs.**
 
@@ -8,14 +8,14 @@ distributed attacks and possible compromises, and prints the firewall commands y
 run. Read-only by design: brutescout never touches your firewall, your logs, or anything else.
 
 ```sh
-curl -LO https://github.com/lumiocraft/lumio-brutescout/releases/latest/download/lumio-brutescout.pyz && chmod +x lumio-brutescout.pyz
-./lumio-brutescout.pyz /var/log/auth.log   # needs only Python 3.9+
+curl -LO https://github.com/lumiocraft/brutescout/releases/latest/download/brutescout.pyz && chmod +x brutescout.pyz
+./brutescout.pyz /var/log/auth.log   # needs only Python 3.9+
 ```
 
 ![brutescout report on an attacked server log](docs/report.png)
 
-[![CI](https://github.com/lumiocraft/lumio-brutescout/actions/workflows/ci.yml/badge.svg)](https://github.com/lumiocraft/lumio-brutescout/actions/workflows/ci.yml)
-[![release](https://img.shields.io/github/v/release/lumiocraft/lumio-brutescout?color=d97706)](https://github.com/lumiocraft/lumio-brutescout/releases)
+[![CI](https://github.com/lumiocraft/brutescout/actions/workflows/ci.yml/badge.svg)](https://github.com/lumiocraft/brutescout/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/v/release/lumiocraft/brutescout?color=d97706)](https://github.com/lumiocraft/brutescout/releases)
 [![license: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![python: 3.9+](https://img.shields.io/badge/python-3.9%2B-d97706.svg)](https://www.python.org)
 
@@ -26,7 +26,7 @@ standard reactive defense: it runs as a daemon and bans IPs live. brutescout ans
 complementary question Fail2ban leaves open - *what is actually happening in my logs?* - as a
 zero-install, zero-risk analyzer you can run anywhere, including on copied log files:
 
-| | Fail2ban | lumio-brutescout |
+| | Fail2ban | brutescout |
 |---|---|---|
 | Model | daemon, reacts live | one-shot analysis, run anywhere |
 | Needs root/daemon | yes | no |
@@ -41,14 +41,14 @@ They pair well: brutescout tells you what to tune in Fail2ban.
 ## Install
 
 ```sh
-curl -LO https://github.com/lumiocraft/lumio-brutescout/releases/latest/download/lumio-brutescout.pyz
-chmod +x lumio-brutescout.pyz
+curl -LO https://github.com/lumiocraft/brutescout/releases/latest/download/brutescout.pyz
+chmod +x brutescout.pyz
 ```
 
 Verify the download against the checksums published with the release:
 
 ```sh
-curl -LO https://github.com/lumiocraft/lumio-brutescout/releases/latest/download/SHA256SUMS.txt
+curl -LO https://github.com/lumiocraft/brutescout/releases/latest/download/SHA256SUMS.txt
 sha256sum -c SHA256SUMS.txt --ignore-missing
 ```
 
@@ -57,13 +57,13 @@ Or copy `brutescout.py`. It is the whole program.
 ## Usage
 
 ```sh
-./lumio-brutescout.pyz /var/log/auth.log                 # report
-./lumio-brutescout.pyz /var/log/auth.log.1 /var/log/auth.log   # several logs at once
-journalctl -u ssh --since "7 days ago" | ./lumio-brutescout.pyz -   # straight from journald
-zcat /var/log/auth.log.2.gz | ./lumio-brutescout.pyz -   # archived logs: decompress first
-./lumio-brutescout.pyz --bans /var/log/auth.log          # also print suggested firewall commands
-./lumio-brutescout.pyz --flag-after 25 --top 20 /var/log/auth.log
-./lumio-brutescout.pyz --json /var/log/auth.log | jq .offenders
+./brutescout.pyz /var/log/auth.log                 # report
+./brutescout.pyz /var/log/auth.log.1 /var/log/auth.log   # several logs at once
+journalctl -u ssh --since "7 days ago" | ./brutescout.pyz -   # straight from journald
+zcat /var/log/auth.log.2.gz | ./brutescout.pyz -   # archived logs: decompress first
+./brutescout.pyz --bans /var/log/auth.log          # also print suggested firewall commands
+./brutescout.pyz --flag-after 25 --top 20 /var/log/auth.log
+./brutescout.pyz --json /var/log/auth.log | jq .offenders
 ```
 
 Exit codes: `1` when something needs attention (an offender over the threshold or a
@@ -71,7 +71,7 @@ possible compromise), `0` when the log is calm, `2` on usage errors, a missing o
 unreadable log file, or a log with no parsable auth events. Cron-friendly:
 
 ```cron
-17 * * * * /usr/local/bin/lumio-brutescout.pyz /var/log/auth.log || mail -s "brutescout alert" me@example.com < /dev/null
+17 * * * * /usr/local/bin/brutescout.pyz /var/log/auth.log || mail -s "brutescout alert" me@example.com < /dev/null
 ```
 
 ## What it detects
@@ -104,7 +104,7 @@ failure lines, both syslog and ISO timestamp formats.
   events" rather than reporting a false all-clear.
 - **Timestamps.** syslog lines carry no year: brutescout assumes the current year, or
   `--year`. A log spanning New Year misattributes the older lines unless you split the run
-  per year. Archived logs must be decompressed first (`zcat ... | lumio-brutescout.pyz -`).
+  per year. Archived logs must be decompressed first (`zcat ... | brutescout.pyz -`).
 
 ## Development
 

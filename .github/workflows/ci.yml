@@ -29,5 +29,5 @@ jobs:
         run: |
           mkdir -p build/app
           cp brutescout.py build/app/__main__.py
-          python -m zipapp build/app -p "/usr/bin/env python3" -o lumio-brutescout.pyz
-          python lumio-brutescout.pyz --version
+          python -m zipapp build/app -p "/usr/bin/env python3" -o brutescout.pyz
+          python brutescout.pyz --version

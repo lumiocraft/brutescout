@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""lumio-brutescout: find brute-force attacks hiding in your auth logs.
+"""brutescout: find brute-force attacks hiding in your auth logs.
 
 Parses OpenSSH/sudo auth logs (auth.log, secure, journalctl exports),
 aggregates failed and successful logins by source IP and account, flags
@@ -250,7 +250,7 @@ def fmt_dt(ts):
 def render(report, pal, top, show_bans, flag_after):
     lines = []
     t = report["totals"]
-    lines.append(pal.bold("lumio-brutescout report"))
+    lines.append(pal.bold("brutescout report"))
     lines.append(pal.dim("%d events · %d failed logins · %d invalid-user probes · "
                          "%d successful logins · %d sudo failures (local) · %d unique IPs" %
                          (t["events"], t["failed"], t["invalid_users"],

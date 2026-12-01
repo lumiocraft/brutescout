@@ -1,1 +1,1 @@
-dd8eeba58837717eb74346d6303efdd5d80776cd6d7a9c52ad8c17b82a95a36e  lumio-brutescout.pyz
+dd8eeba58837717eb74346d6303efdd5d80776cd6d7a9c52ad8c17b82a95a36e  brutescout.pyz
