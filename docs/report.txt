@@ -1,11 +1,14 @@
 [1mlumio-authwatch report[0m
-[90m193 events · 177 failed logins · 0 invalid-user probes · 15 successful logins · 14 unique IPs[0m
+[90m193 events · 177 failed logins · 0 invalid-user probes · 15 successful logins · 1 sudo failures (local) · 13 unique IPs[0m
 
 [31mPOSSIBLE COMPROMISE - success from an IP that also failed[0m
   [31m203.0.113.99[0m logged in as deploy after 8 failed attempts
 
 [33mDISTRIBUTED ATTACKS - same account probed from many IPs[0m
   [33madmin[0m probed from 9 distinct public IPs
+
+[33mSUDO FAILURES[0m[90m (local accounts - no source IP to ban)[0m
+  [33mdeploy[0m: 1 reported attempt across 1 sudo event[90m · last Nov 30 09:12[0m
 
 [1mTOP OFFENDERS[0m[90m (>= 10 failed attempts)[0m
   IP                 FAILS   INVALID  FIRST SEEN       LAST SEEN        USERS TRIED

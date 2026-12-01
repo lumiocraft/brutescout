@@ -30,7 +30,7 @@ RE_ACCEPTED = re.compile(
     r"Accepted (?:password|publickey) for (?P<user>\S+) from (?P<ip>[0-9a-fA-F:.]+) port (?P<port>\d+)")
 # sshd: "Invalid user oracle from 203.0.113.7 port 52114"
 RE_INVALID = re.compile(
-    r"Invalid user (?P<user>\S+) from (?P<ip>[0-9a-fA-F:.]+)")
+    r"Invalid user (?P<user>\S+) from (?P<ip>[0-9a-fA-F:.]+)(?: port (?P<port>\d+))?")
 # sudo: "bob : 3 incorrect password attempts ; TTY=pts/1 ..."
 RE_SUDO_FAIL = re.compile(
     r"(?P<user>\S+) : (?P<n>\d+) incorrect password attempt")
@@ -42,13 +42,16 @@ RE_ISO = re.compile(r"^(?P<iso>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})")
 
 
 class Event:
-    __slots__ = ("kind", "user", "ip", "ts")
+    __slots__ = ("kind", "user", "ip", "ts", "port", "invalid_user", "attempts")
 
-    def __init__(self, kind, user, ip, ts):
+    def __init__(self, kind, user, ip, ts, port=None, invalid_user=False, attempts=1):
         self.kind = kind        # "fail" | "invalid" | "success" | "sudo_fail"
         self.user = user
-        self.ip = ip
+        self.ip = ip            # None for sudo failures (local accounts have no source IP)
         self.ts = ts            # datetime or None
+        self.port = port
+        self.invalid_user = invalid_user  # fail line was "Failed password for invalid user ..."
+        self.attempts = attempts          # sudo lines report their own attempt count
 
 
 def parse_ts(line, default_year=None):
@@ -74,17 +77,39 @@ def parse_line(line, default_year=None):
     ts = parse_ts(line, default_year)
     m = RE_FAILED.search(line)
     if m:
-        return Event("fail", m.group("user"), m.group("ip"), ts)
+        return Event("fail", m.group("user"), m.group("ip"), ts,
+                     port=int(m.group("port")), invalid_user=bool(m.group(1)))
     m = RE_ACCEPTED.search(line)
     if m:
-        return Event("success", m.group("user"), m.group("ip"), ts)
+        return Event("success", m.group("user"), m.group("ip"), ts,
+                     port=int(m.group("port")))
     m = RE_INVALID.search(line)
     if m:
-        return Event("invalid", m.group("user"), m.group("ip"), ts)
+        return Event("invalid", m.group("user"), m.group("ip"), ts,
+                     port=int(m.group("port")) if m.group("port") else None)
     m = RE_SUDO_FAIL.search(line)
     if m:
-        return Event("sudo_fail", m.group("user"), "local", ts)
+        return Event("sudo_fail", m.group("user"), None, ts,
+                     attempts=int(m.group("n")))
     return None
+
+
+def dedupe_attempts(events):
+    """sshd logs one failed invalid-user attempt as two lines: 'Invalid user U
+    from IP port P' followed by 'Failed password for invalid user U from IP
+    port P'. Pair them on (ip, user, port) so one attempt is counted once.
+    Lines whose partner is missing keep counting on their own.
+    """
+    pending = {}
+    drop = set()
+    for i, ev in enumerate(events):
+        if ev.kind == "invalid":
+            pending.setdefault((ev.ip, ev.user, ev.port), []).append(i)
+        elif ev.kind == "fail" and ev.invalid_user:
+            lst = pending.get((ev.ip, ev.user, ev.port))
+            if lst:
+                drop.add(lst.pop(0))
+    return [ev for i, ev in enumerate(events) if i not in drop]
 
 
 def parse_log(text, default_year=None):
@@ -93,7 +118,7 @@ def parse_log(text, default_year=None):
         ev = parse_line(line, default_year)
         if ev:
             events.append(ev)
-    return events
+    return dedupe_attempts(events)
 
 
 def is_public_ip(text):
@@ -133,11 +158,20 @@ class IpReport:
 def analyze(events, flag_after=10):
     by_ip = {}
     user_to_ips = defaultdict(set)
+    sudo = {}
     for ev in events:
+        if ev.kind == "sudo_fail":
+            s = sudo.setdefault(ev.user, {"user": ev.user, "events": 0,
+                                          "attempts": 0, "last_seen": None})
+            s["events"] += 1
+            s["attempts"] += ev.attempts
+            if ev.ts and (s["last_seen"] is None or ev.ts > s["last_seen"]):
+                s["last_seen"] = ev.ts
+            continue
         rep = by_ip.setdefault(ev.ip, IpReport(ev.ip))
         rep.note_ts(ev.ts)
-        if ev.kind in ("fail", "sudo_fail"):
-            rep.fails += 1
+        if ev.kind == "fail":
+            rep.fails += ev.attempts
             rep.users_tried.add(ev.user)
         elif ev.kind == "invalid":
             rep.invalids += 1
@@ -171,13 +205,15 @@ def analyze(events, flag_after=10):
         "failed": sum(1 for e in events if e.kind == "fail"),
         "invalid_users": sum(1 for e in events if e.kind == "invalid"),
         "successful": sum(1 for e in events if e.kind == "success"),
-        "sudo_failures": sum(1 for e in events if e.kind == "sudo_fail"),
+        "sudo_events": sum(s["events"] for s in sudo.values()),
+        "sudo_attempts": sum(s["attempts"] for s in sudo.values()),
         "unique_ips": len(by_ip),
     }
     return {
         "offenders": offenders,
         "compromised": compromised,
         "distributed": distributed,
+        "sudo": sorted(sudo.values(), key=lambda s: -s["attempts"]),
         "totals": totals,
         "by_ip": by_ip,
     }
@@ -217,9 +253,9 @@ def render(report, pal, top, show_bans, flag_after):
     t = report["totals"]
     lines.append(pal.bold("lumio-authwatch report"))
     lines.append(pal.dim("%d events · %d failed logins · %d invalid-user probes · "
-                         "%d successful logins · %d unique IPs" %
+                         "%d successful logins · %d sudo failures (local) · %d unique IPs" %
                          (t["events"], t["failed"], t["invalid_users"],
-                          t["successful"], t["unique_ips"])))
+                          t["successful"], t["sudo_attempts"], t["unique_ips"])))
     lines.append("")
 
     if report["compromised"]:
@@ -235,6 +271,18 @@ def render(report, pal, top, show_bans, flag_after):
         for user, count in report["distributed"]:
             lines.append("  %s probed from %d distinct public IPs" %
                          (pal.yellow(user), count))
+        lines.append("")
+
+    if report["sudo"]:
+        lines.append(pal.yellow("SUDO FAILURES") +
+                     pal.dim(" (local accounts - no source IP to ban)"))
+        for s in report["sudo"][:top]:
+            when = " · last %s" % fmt_dt(s["last_seen"]) if s["last_seen"] else ""
+            lines.append("  %s: %d reported attempt%s across %d sudo event%s%s" %
+                         (pal.yellow(s["user"]), s["attempts"],
+                          "s" if s["attempts"] != 1 else "",
+                          s["events"], "s" if s["events"] != 1 else "",
+                          pal.dim(when)))
         lines.append("")
 
     offenders = report["offenders"][:top]
@@ -263,7 +311,7 @@ def render(report, pal, top, show_bans, flag_after):
                                      (rep.ip, rep.fails + rep.invalids)))
                 lines.append("  " + ban_commands(rep.ip)[0])
             lines.append("")
-    elif not report["compromised"] and not report["distributed"]:
+    elif not report["compromised"] and not report["distributed"] and not report["sudo"]:
         lines.append(pal.green("No offenders above the flag threshold. The log looks calm."))
     return "\n".join(lines)
 
@@ -331,6 +379,10 @@ def main(argv=None):
             "compromised": [rep_dict(r) for r in report["compromised"]],
             "distributed": [{"user": u, "public_ips": n}
                             for u, n in report["distributed"]],
+            "sudo": [{"user": s["user"], "events": s["events"],
+                      "attempts": s["attempts"],
+                      "last_seen": s["last_seen"].isoformat() if s["last_seen"] else None}
+                     for s in report["sudo"]],
         }, indent=2))
     else:
         tty = sys.stdout.isatty() if hasattr(sys.stdout, "isatty") else False

@@ -57,19 +57,21 @@ Or copy `authwatch.py`. It is the whole program.
 ## Usage
 
 ```sh
-authwatch /var/log/auth.log                 # report
-authwatch /var/log/auth.log.1 /var/log/auth.log   # several logs at once
-journalctl -u ssh --since "7 days ago" | authwatch -   # straight from journald
-authwatch --bans /var/log/auth.log          # also print suggested firewall commands
-authwatch --flag-after 25 --top 20 /var/log/auth.log
-authwatch --json /var/log/auth.log | jq .offenders
+./lumio-authwatch.pyz /var/log/auth.log                 # report
+./lumio-authwatch.pyz /var/log/auth.log.1 /var/log/auth.log   # several logs at once
+journalctl -u ssh --since "7 days ago" | ./lumio-authwatch.pyz -   # straight from journald
+zcat /var/log/auth.log.2.gz | ./lumio-authwatch.pyz -   # archived logs: decompress first
+./lumio-authwatch.pyz --bans /var/log/auth.log          # also print suggested firewall commands
+./lumio-authwatch.pyz --flag-after 25 --top 20 /var/log/auth.log
+./lumio-authwatch.pyz --json /var/log/auth.log | jq .offenders
 ```
 
 Exit codes: `1` when something needs attention (an offender over the threshold or a
-possible compromise), `0` when the log is calm, `2` on usage errors. Cron-friendly:
+possible compromise), `0` when the log is calm, `2` on usage errors, a missing or
+unreadable log file, or a log with no parsable auth events. Cron-friendly:
 
 ```cron
-17 * * * * authwatch /var/log/auth.log || mail -s "authwatch alert" me@example.com < /dev/null
+17 * * * * /usr/local/bin/lumio-authwatch.pyz /var/log/auth.log || mail -s "authwatch alert" me@example.com < /dev/null
 ```
 
 ## What it detects
@@ -84,10 +86,29 @@ possible compromise), `0` when the log is calm, `2` on usage errors. Cron-friend
 Parses OpenSSH `Failed password` / `Invalid user` / `Accepted password|publickey` and sudo
 failure lines, both syslog and ISO timestamp formats.
 
+## How it counts, and its limits
+
+- **One attempt, one count.** sshd writes two lines for a failed login against an invalid
+  user (`Invalid user ...` then `Failed password for invalid user ...`); authwatch pairs
+  them on source IP, username and port so they count once. Residual limit: a log source
+  that drops, reorders or strips ports from those lines can leave a pair unmatched, and the
+  probe then counts as both an invalid-user probe and a failure.
+- **sudo failures stay local.** They are reported in their own section with the attempt
+  counts sudo itself logged, never mixed into IP offenders or ban suggestions - a local
+  account has no source IP to ban.
+- **Possible compromise is a heuristic, not proof.** It means one source IP both failed and
+  succeeded; investigate before you act on it.
+- **Parsed formats only.** Only the line formats above are read: keyboard-interactive,
+  PAM, and other auth-method lines are ignored, and a log full of them exits 2 as "no auth
+  events" rather than reporting a false all-clear.
+- **Timestamps.** syslog lines carry no year: authwatch assumes the current year, or
+  `--year`. A log spanning New Year misattributes the older lines unless you split the run
+  per year. Archived logs must be decompressed first (`zcat ... | lumio-authwatch.pyz -`).
+
 ## Development
 
 ```sh
-python3 -m unittest discover -s tests   # 16 tests, fixture logs only
+python3 -m unittest discover -s tests   # 23 tests, fixture logs only
 python3 scripts/make_demo.py            # regenerate docs/ demo log + captures
 ```
 

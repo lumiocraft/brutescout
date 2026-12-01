@@ -49,12 +49,16 @@ class TestParsing(unittest.TestCase):
         self.assertIsNone(authwatch.parse_line("random noise"))
 
     def test_public_ip_classification(self):
-        self.assertTrue(authwatch.is_public_ip("203.0.113.7") is False or True)  # doc ranges
-        self.assertFalse(authwatch.is_public_ip("192.168.1.5"))
-        self.assertFalse(authwatch.is_public_ip("10.0.0.1"))
-        self.assertFalse(authwatch.is_public_ip("127.0.0.1"))
-        self.assertFalse(authwatch.is_public_ip("not-an-ip"))
         self.assertTrue(authwatch.is_public_ip("8.8.8.8"))
+        self.assertTrue(authwatch.is_public_ip("1.1.1.1"))
+        self.assertFalse(authwatch.is_public_ip("192.168.1.5"))   # RFC1918
+        self.assertFalse(authwatch.is_public_ip("10.0.0.1"))      # RFC1918
+        self.assertFalse(authwatch.is_public_ip("172.16.0.9"))    # RFC1918
+        self.assertFalse(authwatch.is_public_ip("127.0.0.1"))     # loopback
+        self.assertFalse(authwatch.is_public_ip("169.254.1.1"))   # link-local
+        self.assertFalse(authwatch.is_public_ip("224.0.0.1"))     # multicast
+        self.assertFalse(authwatch.is_public_ip("0.0.0.0"))       # unspecified
+        self.assertFalse(authwatch.is_public_ip("not-an-ip"))
 
 
 class TestAnalysis(unittest.TestCase):
@@ -134,3 +138,84 @@ class TestCli(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def invalid_user_pair(ip, user, port, sec=0):
+    """The two lines sshd writes for ONE failed attempt against an invalid user."""
+    return ("Nov 29 03:12:%02d web sshd[1]: Invalid user %s from %s port %d\n"
+            "Nov 29 03:12:%02d web sshd[1]: Failed password for invalid user %s from %s port %d ssh2\n"
+            % (sec, user, ip, port, sec + 1, user, ip, port))
+
+
+class TestAttemptCorrelation(unittest.TestCase):
+    """Paired Invalid user + Failed-password-for-invalid-user lines count once."""
+
+    def test_paired_lines_count_as_one_attempt(self):
+        text = "".join(invalid_user_pair("8.8.8.8", "oracle", 40000 + i, i * 2 % 50)
+                       for i in range(6))
+        report = authwatch.analyze(authwatch.parse_log(text, 2026), flag_after=10)
+        rep = report["by_ip"]["8.8.8.8"]
+        self.assertEqual(rep.fails + rep.invalids, 6)  # not 12
+        self.assertEqual(report["offenders"], [])      # 6 < 10: no false flag
+
+    def test_unpaired_invalid_line_still_counts(self):
+        text = "Nov 29 03:12:41 web sshd[1]: Invalid user oracle from 8.8.8.8 port 52116\n"
+        report = authwatch.analyze(authwatch.parse_log(text, 2026))
+        self.assertEqual(report["by_ip"]["8.8.8.8"].invalids, 1)
+
+    def test_pairing_requires_matching_port(self):
+        # honest residual limit: same user/ip but different ports are not paired
+        text = ("Nov 29 03:12:41 web sshd[1]: Invalid user oracle from 8.8.8.8 port 100\n"
+                "Nov 29 03:12:43 web sshd[1]: Failed password for invalid user oracle from 8.8.8.8 port 200 ssh2\n")
+        report = authwatch.analyze(authwatch.parse_log(text, 2026))
+        rep = report["by_ip"]["8.8.8.8"]
+        self.assertEqual((rep.fails, rep.invalids), (1, 1))
+
+    def test_each_fail_consumes_at_most_one_invalid_line(self):
+        text = ("Nov 29 03:12:41 web sshd[1]: Invalid user oracle from 8.8.8.8 port 100\n"
+                "Nov 29 03:12:42 web sshd[1]: Invalid user oracle from 8.8.8.8 port 100\n"
+                "Nov 29 03:12:43 web sshd[1]: Failed password for invalid user oracle from 8.8.8.8 port 100 ssh2\n")
+        report = authwatch.analyze(authwatch.parse_log(text, 2026))
+        rep = report["by_ip"]["8.8.8.8"]
+        self.assertEqual((rep.fails, rep.invalids), (1, 1))
+
+
+class TestSudoSeparation(unittest.TestCase):
+    """sudo failures are local: never IP offenders, never ban suggestions."""
+
+    def sudo_log(self, user="deploy", n=3):
+        return ("Nov 29 04:05:00 web sudo[9]: %s : %d incorrect password attempts ; TTY=pts/1\n"
+                % (user, n))
+
+    def test_sudo_never_creates_an_ip_offender(self):
+        text = "".join(self.sudo_log() for _ in range(20))
+        report = authwatch.analyze(authwatch.parse_log(text, 2026), flag_after=10)
+        self.assertEqual(report["offenders"], [])
+        self.assertEqual(report["totals"]["unique_ips"], 0)
+
+    def test_reported_attempt_counts_are_honored(self):
+        report = authwatch.analyze(authwatch.parse_log(self.sudo_log(n=3), 2026))
+        self.assertEqual(report["totals"]["sudo_events"], 1)
+        self.assertEqual(report["totals"]["sudo_attempts"], 3)
+        self.assertEqual(report["sudo"][0]["attempts"], 3)
+
+    def test_bans_never_target_local(self):
+        import io
+        import json as j
+        from contextlib import redirect_stdout
+        fh = tempfile.NamedTemporaryFile("w", suffix=".log", delete=False)
+        fh.write("".join(self.sudo_log() for _ in range(15)))
+        fh.close()
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = authwatch.main(["--year", "2026", "--no-color", "--bans", fh.name])
+        self.assertEqual(rc, 0)  # sudo alone does not raise the alarm
+        text = buf.getvalue()
+        self.assertNotIn("ufw deny", text)          # no firewall suggestion without an IP
+        self.assertIn("SUDO FAILURES", text)
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            authwatch.main(["--year", "2026", "--json", fh.name])
+        data = j.loads(buf.getvalue())
+        self.assertEqual(data["offenders"], [])     # and no pseudo-IP offender
+        self.assertNotIn("local", j.dumps(data["totals"]))
