@@ -95,7 +95,8 @@ failure lines, both syslog and ISO timestamp formats.
   probe then counts as both an invalid-user probe and a failure.
 - **sudo failures stay local.** They are reported in their own section with the attempt
   counts sudo itself logged, never mixed into IP offenders or ban suggestions - a local
-  account has no source IP to ban.
+  account has no source IP to ban. A log with only sudo failures exits 0: the alert gate is
+  based on IP offenders and compromise signals, not local password typos.
 - **Possible compromise is a heuristic, not proof.** It means one source IP both failed and
   succeeded; investigate before you act on it.
 - **Parsed formats only.** Only the line formats above are read: keyboard-interactive,
