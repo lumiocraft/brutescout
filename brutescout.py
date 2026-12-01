@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""lumio-authwatch: find brute-force attacks hiding in your auth logs.
+"""lumio-brutescout: find brute-force attacks hiding in your auth logs.
 
 Parses OpenSSH/sudo auth logs (auth.log, secure, journalctl exports),
 aggregates failed and successful logins by source IP and account, flags
@@ -250,7 +250,7 @@ def fmt_dt(ts):
 def render(report, pal, top, show_bans, flag_after):
     lines = []
     t = report["totals"]
-    lines.append(pal.bold("lumio-authwatch report"))
+    lines.append(pal.bold("lumio-brutescout report"))
     lines.append(pal.dim("%d events · %d failed logins · %d invalid-user probes · "
                          "%d successful logins · %d sudo failures (local) · %d unique IPs" %
                          (t["events"], t["failed"], t["invalid_users"],
@@ -330,10 +330,10 @@ def read_inputs(paths):
 
 def main(argv=None):
     p = argparse.ArgumentParser(
-        prog="authwatch",
+        prog="brutescout",
         description="Find brute-force attacks in auth logs. Read-only: prints "
                     "findings and suggested firewall commands, never runs them.")
-    p.add_argument("--version", action="version", version="authwatch " + VERSION)
+    p.add_argument("--version", action="version", version="brutescout " + VERSION)
     p.add_argument("logs", nargs="+",
                    help="auth log files (auth.log, secure, journal export; - for stdin)")
     p.add_argument("--flag-after", type=int, default=10,
@@ -351,14 +351,14 @@ def main(argv=None):
     try:
         texts = read_inputs(args.logs)
     except OSError as exc:
-        print("authwatch: %s" % exc, file=sys.stderr)
+        print("brutescout: %s" % exc, file=sys.stderr)
         return 2
 
     events = []
     for text in texts:
         events.extend(parse_log(text, args.year))
     if not events:
-        print("authwatch: no auth events found in the given logs", file=sys.stderr)
+        print("brutescout: no auth events found in the given logs", file=sys.stderr)
         return 2
 
     report = analyze(events, args.flag_after)
@@ -385,7 +385,7 @@ def main(argv=None):
         }, indent=2))
     else:
         tty = sys.stdout.isatty() if hasattr(sys.stdout, "isatty") else False
-        pal = Palette(args.color and (tty or os.environ.get("AUTHWATCH_FORCE_COLOR") == "1"))
+        pal = Palette(args.color and (tty or os.environ.get("BRUTESCOUT_FORCE_COLOR") == "1"))
         print(render(report, pal, args.top, args.bans, args.flag_after))
 
     # exit 1 when something needs attention: compromise sign or any offender

@@ -15,19 +15,19 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - name: Compile
-        run: python -m py_compile authwatch.py scripts/make_demo.py tests/test_authwatch.py
+        run: python -m py_compile brutescout.py scripts/make_demo.py tests/test_brutescout.py
       - name: Tests
         run: python -m unittest discover -s tests -v
       - name: CLI smoke on demo log
         run: |
           python scripts/make_demo.py
           rc=0
-          python authwatch.py --year 2026 docs/demo-auth.log > /dev/null || rc=$?
+          python brutescout.py --year 2026 docs/demo-auth.log > /dev/null || rc=$?
           test "$rc" -eq 1
-          python authwatch.py --year 2026 --json docs/demo-auth.log | python -c "import json,sys; d=json.load(sys.stdin); assert d['totals']['failed'] > 0"
+          python brutescout.py --year 2026 --json docs/demo-auth.log | python -c "import json,sys; d=json.load(sys.stdin); assert d['totals']['failed'] > 0"
       - name: Build single-file pyz
         run: |
           mkdir -p build/app
-          cp authwatch.py build/app/__main__.py
-          python -m zipapp build/app -p "/usr/bin/env python3" -o lumio-authwatch.pyz
-          python lumio-authwatch.pyz --version
+          cp brutescout.py build/app/__main__.py
+          python -m zipapp build/app -p "/usr/bin/env python3" -o lumio-brutescout.pyz
+          python lumio-brutescout.pyz --version

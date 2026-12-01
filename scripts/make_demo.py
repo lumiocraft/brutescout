@@ -41,8 +41,8 @@ def main():
     log = os.path.join(ROOT, "docs", "demo-auth.log")
     with open(log, "w") as fh:
         fh.write("\n".join(lines) + "\n")
-    env = dict(os.environ, AUTHWATCH_FORCE_COLOR="1")
-    out = subprocess.run([sys.executable, os.path.join(ROOT, "authwatch.py"),
+    env = dict(os.environ, BRUTESCOUT_FORCE_COLOR="1")
+    out = subprocess.run([sys.executable, os.path.join(ROOT, "brutescout.py"),
                           "--year", "2026", "--bans", log],
                          env=env, capture_output=True, text=True)
     with open(os.path.join(ROOT, "docs", "report.txt"), "w") as fh:

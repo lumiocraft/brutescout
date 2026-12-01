@@ -1,4 +1,4 @@
-[1mlumio-authwatch report[0m
+[1mlumio-brutescout report[0m
 [90m193 events · 177 failed logins · 0 invalid-user probes · 15 successful logins · 1 sudo failures (local) · 13 unique IPs[0m
 
 [31mPOSSIBLE COMPROMISE - success from an IP that also failed[0m

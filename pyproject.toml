@@ -3,7 +3,7 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "lumio-authwatch"
+name = "lumio-brutescout"
 version = "1.0.1"
 description = "Find brute-force attacks in auth logs: offender ranking, distributed-attack and compromise detection, read-only"
 readme = "README.md"
@@ -13,10 +13,10 @@ authors = [{name = "Lumio"}]
 keywords = ["security", "ssh", "brute-force", "logs", "fail2ban", "linux", "sysadmin", "blue-team"]
 
 [project.urls]
-Homepage = "https://github.com/lumiocraft/lumio-authwatch"
+Homepage = "https://github.com/lumiocraft/lumio-brutescout"
 
 [project.scripts]
-authwatch = "authwatch:main"
+brutescout = "brutescout:main"
 
 [tool.setuptools]
-py-modules = ["authwatch"]
+py-modules = ["brutescout"]

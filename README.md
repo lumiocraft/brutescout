@@ -1,32 +1,32 @@
-# lumio-authwatch
+# lumio-brutescout
 
 **Find brute-force attacks hiding in your auth logs.**
 
 One Python file, standard library only. Feed it `auth.log`, `secure`, or a `journalctl`
 export: it aggregates failed and successful logins by source IP, flags offenders, catches
 distributed attacks and possible compromises, and prints the firewall commands you could
-run. Read-only by design: authwatch never touches your firewall, your logs, or anything else.
+run. Read-only by design: brutescout never touches your firewall, your logs, or anything else.
 
 ```sh
-curl -LO https://github.com/lumiocraft/lumio-authwatch/releases/latest/download/lumio-authwatch.pyz && chmod +x lumio-authwatch.pyz
-./lumio-authwatch.pyz /var/log/auth.log   # needs only Python 3.9+
+curl -LO https://github.com/lumiocraft/lumio-brutescout/releases/latest/download/lumio-brutescout.pyz && chmod +x lumio-brutescout.pyz
+./lumio-brutescout.pyz /var/log/auth.log   # needs only Python 3.9+
 ```
 
-![authwatch report on an attacked server log](docs/report.png)
+![brutescout report on an attacked server log](docs/report.png)
 
-[![CI](https://github.com/lumiocraft/lumio-authwatch/actions/workflows/ci.yml/badge.svg)](https://github.com/lumiocraft/lumio-authwatch/actions/workflows/ci.yml)
-[![release](https://img.shields.io/github/v/release/lumiocraft/lumio-authwatch?color=d97706)](https://github.com/lumiocraft/lumio-authwatch/releases)
+[![CI](https://github.com/lumiocraft/lumio-brutescout/actions/workflows/ci.yml/badge.svg)](https://github.com/lumiocraft/lumio-brutescout/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/v/release/lumiocraft/lumio-brutescout?color=d97706)](https://github.com/lumiocraft/lumio-brutescout/releases)
 [![license: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![python: 3.9+](https://img.shields.io/badge/python-3.9%2B-d97706.svg)](https://www.python.org)
 
-## Why authwatch
+## Why brutescout
 
 Inspired by [Fail2ban](https://github.com/fail2ban/fail2ban) (10k+ stars), which is the
-standard reactive defense: it runs as a daemon and bans IPs live. authwatch answers the
+standard reactive defense: it runs as a daemon and bans IPs live. brutescout answers the
 complementary question Fail2ban leaves open - *what is actually happening in my logs?* - as a
 zero-install, zero-risk analyzer you can run anywhere, including on copied log files:
 
-| | Fail2ban | lumio-authwatch |
+| | Fail2ban | lumio-brutescout |
 |---|---|---|
 | Model | daemon, reacts live | one-shot analysis, run anywhere |
 | Needs root/daemon | yes | no |
@@ -36,34 +36,34 @@ zero-install, zero-risk analyzer you can run anywhere, including on copied log f
 | Distributed-attack detection | no | yes |
 | Output | ban actions | report + JSON + exit code for cron |
 
-They pair well: authwatch tells you what to tune in Fail2ban.
+They pair well: brutescout tells you what to tune in Fail2ban.
 
 ## Install
 
 ```sh
-curl -LO https://github.com/lumiocraft/lumio-authwatch/releases/latest/download/lumio-authwatch.pyz
-chmod +x lumio-authwatch.pyz
+curl -LO https://github.com/lumiocraft/lumio-brutescout/releases/latest/download/lumio-brutescout.pyz
+chmod +x lumio-brutescout.pyz
 ```
 
 Verify the download against the checksums published with the release:
 
 ```sh
-curl -LO https://github.com/lumiocraft/lumio-authwatch/releases/latest/download/SHA256SUMS.txt
+curl -LO https://github.com/lumiocraft/lumio-brutescout/releases/latest/download/SHA256SUMS.txt
 sha256sum -c SHA256SUMS.txt --ignore-missing
 ```
 
-Or copy `authwatch.py`. It is the whole program.
+Or copy `brutescout.py`. It is the whole program.
 
 ## Usage
 
 ```sh
-./lumio-authwatch.pyz /var/log/auth.log                 # report
-./lumio-authwatch.pyz /var/log/auth.log.1 /var/log/auth.log   # several logs at once
-journalctl -u ssh --since "7 days ago" | ./lumio-authwatch.pyz -   # straight from journald
-zcat /var/log/auth.log.2.gz | ./lumio-authwatch.pyz -   # archived logs: decompress first
-./lumio-authwatch.pyz --bans /var/log/auth.log          # also print suggested firewall commands
-./lumio-authwatch.pyz --flag-after 25 --top 20 /var/log/auth.log
-./lumio-authwatch.pyz --json /var/log/auth.log | jq .offenders
+./lumio-brutescout.pyz /var/log/auth.log                 # report
+./lumio-brutescout.pyz /var/log/auth.log.1 /var/log/auth.log   # several logs at once
+journalctl -u ssh --since "7 days ago" | ./lumio-brutescout.pyz -   # straight from journald
+zcat /var/log/auth.log.2.gz | ./lumio-brutescout.pyz -   # archived logs: decompress first
+./lumio-brutescout.pyz --bans /var/log/auth.log          # also print suggested firewall commands
+./lumio-brutescout.pyz --flag-after 25 --top 20 /var/log/auth.log
+./lumio-brutescout.pyz --json /var/log/auth.log | jq .offenders
 ```
 
 Exit codes: `1` when something needs attention (an offender over the threshold or a
@@ -71,7 +71,7 @@ possible compromise), `0` when the log is calm, `2` on usage errors, a missing o
 unreadable log file, or a log with no parsable auth events. Cron-friendly:
 
 ```cron
-17 * * * * /usr/local/bin/lumio-authwatch.pyz /var/log/auth.log || mail -s "authwatch alert" me@example.com < /dev/null
+17 * * * * /usr/local/bin/lumio-brutescout.pyz /var/log/auth.log || mail -s "brutescout alert" me@example.com < /dev/null
 ```
 
 ## What it detects
@@ -89,7 +89,7 @@ failure lines, both syslog and ISO timestamp formats.
 ## How it counts, and its limits
 
 - **One attempt, one count.** sshd writes two lines for a failed login against an invalid
-  user (`Invalid user ...` then `Failed password for invalid user ...`); authwatch pairs
+  user (`Invalid user ...` then `Failed password for invalid user ...`); brutescout pairs
   them on source IP, username and port so they count once. Residual limit: a log source
   that drops, reorders or strips ports from those lines can leave a pair unmatched, and the
   probe then counts as both an invalid-user probe and a failure.
@@ -102,9 +102,9 @@ failure lines, both syslog and ISO timestamp formats.
 - **Parsed formats only.** Only the line formats above are read: keyboard-interactive,
   PAM, and other auth-method lines are ignored, and a log full of them exits 2 as "no auth
   events" rather than reporting a false all-clear.
-- **Timestamps.** syslog lines carry no year: authwatch assumes the current year, or
+- **Timestamps.** syslog lines carry no year: brutescout assumes the current year, or
   `--year`. A log spanning New Year misattributes the older lines unless you split the run
-  per year. Archived logs must be decompressed first (`zcat ... | lumio-authwatch.pyz -`).
+  per year. Archived logs must be decompressed first (`zcat ... | lumio-brutescout.pyz -`).
 
 ## Development
 
@@ -113,7 +113,7 @@ python3 -m unittest discover -s tests   # 23 tests, fixture logs only
 python3 scripts/make_demo.py            # regenerate docs/ demo log + captures
 ```
 
-The screenshot and GIF in `docs/` are renders of a real `authwatch` run against the
+The screenshot and GIF in `docs/` are renders of a real `brutescout` run against the
 synthetic attacked log generated by `scripts/make_demo.py`.
 
 Contributions are welcome: open an issue first for anything bigger than a bug fix, keep the
