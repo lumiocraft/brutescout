@@ -1,4 +1,5 @@
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -134,6 +135,16 @@ class TestCli(unittest.TestCase):
         self.assertIn("\x1b[31m", text)
         self.assertIn("TOP OFFENDERS", text)
         self.assertIn("ufw deny from 8.8.8.8", text)
+
+
+class NoBlueFamilyColorTest(unittest.TestCase):
+    """Blue, purple, magenta and cyan ANSI codes are never used."""
+
+    def test_palette_has_no_cyan_and_source_has_no_blue_family_codes(self):
+        self.assertFalse(hasattr(authwatch.Palette, "cyan"))
+        with open(authwatch.__file__, encoding="utf-8") as fh:
+            src = fh.read()
+        self.assertIsNone(re.search(r'_w\("(?:34|35|36|94|95|96)"', src))
 
 
 if __name__ == "__main__":

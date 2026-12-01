@@ -16,7 +16,7 @@ import sys
 from collections import defaultdict
 from datetime import datetime
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 
 MONTHS = {m: i + 1 for i, m in enumerate(
     ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -239,7 +239,6 @@ class Palette:
     def red(self, t): return self._w("31", t)
     def yellow(self, t): return self._w("33", t)
     def green(self, t): return self._w("32", t)
-    def cyan(self, t): return self._w("36", t)
     def dim(self, t): return self._w("90", t)
     def bold(self, t): return self._w("1", t)
 

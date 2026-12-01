@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lumio-authwatch"
-version = "1.0.0"
+version = "1.0.1"
 description = "Find brute-force attacks in auth logs: offender ranking, distributed-attack and compromise detection, read-only"
 readme = "README.md"
 license = {text = "MIT"}
