@@ -132,3 +132,7 @@ tool dependency-free, and add a test with each change.
 ## License
 
 MIT - see [LICENSE](LICENSE).
+
+---
+
+Made by Lumiocraft - https://github.com/lumiocraft
