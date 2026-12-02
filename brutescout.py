@@ -138,13 +138,14 @@ def is_public_ip(text):
 # ------------------------------------------------------------------ analysis
 
 class IpReport:
-    __slots__ = ("ip", "fails", "invalids", "successes", "users_tried",
+    __slots__ = ("ip", "fails", "invalids", "invalid_attempts", "successes", "users_tried",
                  "users_ok", "first_seen", "last_seen")
 
     def __init__(self, ip):
         self.ip = ip
         self.fails = 0
         self.invalids = 0
+        self.invalid_attempts = 0  # all attempts against non-existent users (paired or not)
         self.successes = 0
         self.users_tried = set()
         self.users_ok = set()
@@ -177,9 +178,12 @@ def analyze(events, flag_after=10):
         rep.note_ts(ev.ts)
         if ev.kind == "fail":
             rep.fails += ev.attempts
+            if ev.invalid_user:
+                rep.invalid_attempts += ev.attempts
             rep.users_tried.add(ev.user)
         elif ev.kind == "invalid":
             rep.invalids += 1
+            rep.invalid_attempts += 1
             rep.users_tried.add(ev.user)
         elif ev.kind == "success":
             rep.successes += 1
@@ -209,6 +213,7 @@ def analyze(events, flag_after=10):
         "events": len(events),
         "failed": sum(1 for e in events if e.kind == "fail"),
         "invalid_users": sum(1 for e in events if e.kind == "invalid"),
+        "invalid_attempts": sum(r.invalid_attempts for r in by_ip.values()),
         "successful": sum(1 for e in events if e.kind == "success"),
         "sudo_events": sum(s["events"] for s in sudo.values()),
         "sudo_attempts": sum(s["attempts"] for s in sudo.values()),
@@ -256,9 +261,9 @@ def render(report, pal, top, show_bans, flag_after):
     lines = []
     t = report["totals"]
     lines.append(pal.bold("brutescout report"))
-    lines.append(pal.dim("%d events · %d failed logins · %d invalid-user probes · "
+    lines.append(pal.dim("%d events · %d failed logins · %d of them on non-existent users · "
                          "%d successful logins · %d sudo failures (local) · %d unique IPs" %
-                         (t["events"], t["failed"], t["invalid_users"],
+                         (t["events"], t["failed"], t["invalid_attempts"],
                           t["successful"], t["sudo_attempts"], t["unique_ips"])))
     lines.append("")
 
@@ -304,7 +309,7 @@ def render(report, pal, top, show_bans, flag_after):
             if rep.fails + rep.invalids >= flag_after * 5:
                 ip_s = pal.red(ip_s)
             lines.append("  %s %-7s %-8s %-16s %-16s %s" % (
-                ip_s, rep.fails, rep.invalids, fmt_dt(rep.first_seen),
+                ip_s, rep.fails, rep.invalid_attempts, fmt_dt(rep.first_seen),
                 fmt_dt(rep.last_seen), pal.dim(users)))
         lines.append("")
         if show_bans:
@@ -370,7 +375,7 @@ def main(argv=None):
 
     if args.json:
         def rep_dict(r):
-            return {"ip": r.ip, "failed": r.fails, "invalid_users": r.invalids,
+            return {"ip": r.ip, "failed": r.fails, "invalid_users": r.invalids, "invalid_attempts": r.invalid_attempts,
                     "successes": r.successes,
                     "users_tried": sorted(r.users_tried),
                     "users_ok": sorted(r.users_ok),

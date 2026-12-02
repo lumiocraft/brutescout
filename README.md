@@ -8,28 +8,21 @@ distributed attacks and possible compromises, and prints the firewall commands y
 run. Read-only by design: brutescout never touches your firewall, your logs, or anything else.
 
 ```sh
-curl -LO https://github.com/lumiocraft/brutescout/releases/latest/download/brutescout.pyz && chmod +x brutescout.pyz
-./brutescout.pyz /var/log/auth.log   # needs only Python 3.9+
+curl -LO https://raw.githubusercontent.com/lumiocraft/brutescout/main/brutescout.py && chmod +x brutescout.py
+./brutescout.py /var/log/auth.log   # needs only Python 3.9+
 ```
+
+**1. The problem: an auth log nobody reads** (`docs/demo-auth.log`, a generated demo log)
+
+![193 lines of sshd log, mostly failed passwords](docs/1-input.png)
+
+**2. Run it**
 
 ![brutescout report on an attacked server log](docs/report.png)
 
-## See it work
+**3. Use the result in cron or scripts** (exit 1 when offenders are found, `--bans` prints firewall commands without running them, `--json`)
 
-1. **The problem: a raw log nobody reads** (excerpt of `docs/demo-auth.log`):
-
-```text
-Nov 29 03:00:09 web sshd[6568]: Failed password for invalid user ubuntu from 203.0.113.7 port 40000 ssh2
-Nov 29 03:01:41 web sshd[891]: Failed password for root from 203.0.113.7 port 40001 ssh2
-Nov 29 03:02:04 web sshd[8879]: Failed password for root from 203.0.113.7 port 40002 ssh2
-Nov 29 03:03:23 web sshd[9648]: Failed password for invalid user admin from 203.0.113.7 port 40003 ssh2
-```
-
-2. **Run it** (animated, real run on that log):
-
-![brutescout running on the demo log](docs/report.gif)
-
-3. **The result** is the report above: offenders, distributed attacks, possible compromises, and the firewall commands it only prints.
+![brutescout --bans tail, exit code and --json](docs/3-result.png)
 
 [![CI](https://github.com/lumiocraft/brutescout/actions/workflows/ci.yml/badge.svg)](https://github.com/lumiocraft/brutescout/actions/workflows/ci.yml)
 [![release](https://img.shields.io/github/v/release/lumiocraft/brutescout?color=d97706)](https://github.com/lumiocraft/brutescout/releases)
@@ -58,8 +51,8 @@ They pair well: brutescout tells you what to tune in Fail2ban.
 ## Install
 
 ```sh
-curl -LO https://github.com/lumiocraft/brutescout/releases/latest/download/brutescout.pyz
-chmod +x brutescout.pyz
+curl -LO https://raw.githubusercontent.com/lumiocraft/brutescout/main/brutescout.py
+chmod +x brutescout.py
 ```
 
 Verify the download against the checksums published with the release:
@@ -74,13 +67,13 @@ Or copy `brutescout.py`. It is the whole program.
 ## Usage
 
 ```sh
-./brutescout.pyz /var/log/auth.log                 # report
-./brutescout.pyz /var/log/auth.log.1 /var/log/auth.log   # several logs at once
-journalctl -u ssh --since "7 days ago" | ./brutescout.pyz -   # straight from journald
-zcat /var/log/auth.log.2.gz | ./brutescout.pyz -   # archived logs: decompress first
-./brutescout.pyz --bans /var/log/auth.log          # also print suggested firewall commands
-./brutescout.pyz --flag-after 25 --top 20 /var/log/auth.log
-./brutescout.pyz --json /var/log/auth.log | jq .offenders
+./brutescout.py /var/log/auth.log                 # report
+./brutescout.py /var/log/auth.log.1 /var/log/auth.log   # several logs at once
+journalctl -u ssh --since "7 days ago" | ./brutescout.py -   # straight from journald
+zcat /var/log/auth.log.2.gz | ./brutescout.py -   # archived logs: decompress first
+./brutescout.py --bans /var/log/auth.log          # also print suggested firewall commands
+./brutescout.py --flag-after 25 --top 20 /var/log/auth.log
+./brutescout.py --json /var/log/auth.log | jq .offenders
 ```
 
 Exit codes: `1` when something needs attention (an offender over the threshold or a
@@ -88,7 +81,7 @@ possible compromise), `0` when the log is calm, `2` on usage errors, a missing o
 unreadable log file, or a log with no parsable auth events. Cron-friendly:
 
 ```cron
-17 * * * * /usr/local/bin/brutescout.pyz /var/log/auth.log || mail -s "brutescout alert" me@example.com < /dev/null
+17 * * * * /usr/local/bin/brutescout.py /var/log/auth.log || mail -s "brutescout alert" me@example.com < /dev/null
 ```
 
 ## What it detects
@@ -121,12 +114,12 @@ failure lines, both syslog and ISO timestamp formats.
   events" rather than reporting a false all-clear.
 - **Timestamps.** syslog lines carry no year: brutescout assumes the current year, or
   `--year`. A log spanning New Year misattributes the older lines unless you split the run
-  per year. Archived logs must be decompressed first (`zcat ... | brutescout.pyz -`).
+  per year. Archived logs must be decompressed first (`zcat ... | brutescout.py -`).
 
 ## Development
 
 ```sh
-python3 -m unittest discover -s tests   # 25 tests, fixture logs only
+python3 -m unittest discover -s tests   # 26 tests, fixture logs only
 python3 scripts/make_demo.py            # regenerate docs/ demo log + captures
 ```
 

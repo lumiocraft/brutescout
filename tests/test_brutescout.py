@@ -174,6 +174,14 @@ class TestAttemptCorrelation(unittest.TestCase):
         self.assertEqual(rep.fails + rep.invalids, 6)  # not 12
         self.assertEqual(report["offenders"], [])      # 6 < 10: no false flag
 
+    def test_invalid_column_counts_paired_attempts(self):
+        text = "".join(invalid_user_pair("8.8.8.8", "oracle", 40000 + i, i * 2 % 50)
+                       for i in range(6))
+        report = brutescout.analyze(brutescout.parse_log(text, 2026), flag_after=3)
+        rep = report["by_ip"]["8.8.8.8"]
+        self.assertEqual(rep.invalid_attempts, 6)       # shown in the INVALID column
+        self.assertEqual(rep.fails + rep.invalids, 6)   # still counted once for thresholds
+
     def test_unpaired_invalid_line_still_counts(self):
         text = "Nov 29 03:12:41 web sshd[1]: Invalid user oracle from 8.8.8.8 port 52116\n"
         report = brutescout.analyze(brutescout.parse_log(text, 2026))
