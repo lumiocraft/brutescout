@@ -121,11 +121,16 @@ def parse_log(text, default_year=None):
     return dedupe_attempts(events)
 
 
+_CGNAT = ipaddress.ip_network("100.64.0.0/10")
+
+
 def is_public_ip(text):
     try:
         ip = ipaddress.ip_address(text)
     except ValueError:
         return False
+    if ip.version == 4 and ip in _CGNAT:
+        return False  # carrier-grade NAT 100.64.0.0/10 is not publicly routable
     return not (ip.is_private or ip.is_loopback or ip.is_link_local
                 or ip.is_multicast or ip.is_reserved or ip.is_unspecified)
 

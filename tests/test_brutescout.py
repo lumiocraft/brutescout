@@ -49,6 +49,11 @@ class TestParsing(unittest.TestCase):
         self.assertEqual(brutescout.parse_log("hello\n-- Reboot --\n"), [])
         self.assertIsNone(brutescout.parse_line("random noise"))
 
+    def test_cgnat_is_not_public(self):
+        self.assertFalse(brutescout.is_public_ip("100.64.0.1"))
+        self.assertFalse(brutescout.is_public_ip("100.127.255.254"))
+        self.assertTrue(brutescout.is_public_ip("100.128.0.1"))
+
     def test_public_ip_classification(self):
         self.assertTrue(brutescout.is_public_ip("8.8.8.8"))
         self.assertTrue(brutescout.is_public_ip("1.1.1.1"))

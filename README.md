@@ -14,6 +14,23 @@ curl -LO https://github.com/lumiocraft/brutescout/releases/latest/download/brute
 
 ![brutescout report on an attacked server log](docs/report.png)
 
+## See it work
+
+1. **The problem: a raw log nobody reads** (excerpt of `docs/demo-auth.log`):
+
+```text
+Nov 29 03:00:09 web sshd[6568]: Failed password for invalid user ubuntu from 203.0.113.7 port 40000 ssh2
+Nov 29 03:01:41 web sshd[891]: Failed password for root from 203.0.113.7 port 40001 ssh2
+Nov 29 03:02:04 web sshd[8879]: Failed password for root from 203.0.113.7 port 40002 ssh2
+Nov 29 03:03:23 web sshd[9648]: Failed password for invalid user admin from 203.0.113.7 port 40003 ssh2
+```
+
+2. **Run it** (animated, real run on that log):
+
+![brutescout running on the demo log](docs/report.gif)
+
+3. **The result** is the report above: offenders, distributed attacks, possible compromises, and the firewall commands it only prints.
+
 [![CI](https://github.com/lumiocraft/brutescout/actions/workflows/ci.yml/badge.svg)](https://github.com/lumiocraft/brutescout/actions/workflows/ci.yml)
 [![release](https://img.shields.io/github/v/release/lumiocraft/brutescout?color=d97706)](https://github.com/lumiocraft/brutescout/releases)
 [![license: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
@@ -109,7 +126,7 @@ failure lines, both syslog and ISO timestamp formats.
 ## Development
 
 ```sh
-python3 -m unittest discover -s tests   # 23 tests, fixture logs only
+python3 -m unittest discover -s tests   # 25 tests, fixture logs only
 python3 scripts/make_demo.py            # regenerate docs/ demo log + captures
 ```
 
