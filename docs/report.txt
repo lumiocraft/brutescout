@@ -1,5 +1,5 @@
 [1mbrutescout report[0m
-[90m193 events · 177 failed logins · 0 invalid-user probes · 15 successful logins · 1 sudo failures (local) · 13 unique IPs[0m
+[90m193 events · 177 failed logins (72 invalid-user) · 15 successful logins · 1 sudo failures (local) · 13 unique IPs[0m
 
 [31mPOSSIBLE COMPROMISE - success from an IP that also failed[0m
   [31m203.0.113.99[0m logged in as deploy after 8 failed attempts
@@ -13,8 +13,8 @@
 [1mTOP OFFENDERS[0m[90m (>= 10 failed attempts)[0m
   IP                 FAILS   INVALID  FIRST SEEN       LAST SEEN        USERS TRIED
   ----------------------------------------------------------------------------------------
-  [31m203.0.113.7       [0m 137     0        Nov 29 03:00     Nov 29 05:16     [90madmin,git,mysql,oracle,postgr…[0m
-  198.51.100.44      23      0        Nov 29 05:00     Nov 29 05:22     [90madmin[0m
+  [31m203.0.113.7       [0m 137     40       Nov 29 03:00     Nov 29 05:16     [90madmin,git,mysql,oracle,postgr…[0m
+  198.51.100.44      23      23       Nov 29 05:00     Nov 29 05:22     [90madmin[0m
 
 [1mSuggested firewall commands[0m[90m (printed, never executed)[0m
 [90m  # 203.0.113.7 - 137 failures[0m

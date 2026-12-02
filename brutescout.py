@@ -261,7 +261,7 @@ def render(report, pal, top, show_bans, flag_after):
     lines = []
     t = report["totals"]
     lines.append(pal.bold("brutescout report"))
-    lines.append(pal.dim("%d events · %d failed logins · %d of them on non-existent users · "
+    lines.append(pal.dim("%d events · %d failed logins (%d invalid-user) · "
                          "%d successful logins · %d sudo failures (local) · %d unique IPs" %
                          (t["events"], t["failed"], t["invalid_attempts"],
                           t["successful"], t["sudo_attempts"], t["unique_ips"])))
